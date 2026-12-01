@@ -8,3 +8,19 @@ data/*
 models/*.joblib
 !models/.gitkeep
 .DS_Store
+
+data/processed/uploads/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Editor and OS
+.vscode/
+Thumbs.db
+
+# Data: too large for Git, and the notebooks regenerate it
+data/*
+!data/.gitkeep
