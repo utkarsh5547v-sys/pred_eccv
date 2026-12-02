@@ -1,0 +1,23 @@
+# Runtime dependencies for the Docker image.
+# These are the exact versions the test suite ran against.
+#
+# Deliberately NOT included: jupyter, lifetimes, pytest, matplotlib. The notebooks and
+# tests don't run inside the container, and leaving them out keeps the image smaller.
+#
+# xgboost-cpu is the same `xgboost` module as the regular package, minus the GPU
+# libraries. It is about 6 MB instead of about 58 MB, and the container has no GPU anyway.
+# Never install both packages in one environment.
+
+fastapi==0.165.0
+uvicorn==0.54.0
+python-multipart==0.0.34   # required by FastAPI for file uploads
+
+pandas==3.0.6
+numpy==2.5.4
+scikit-learn==1.9.1
+xgboost-cpu==3.4.1
+shap==0.54.1
+
+streamlit==1.67.0
+plotly==7.2.0
+requests==2.34.2

@@ -1,0 +1,52 @@
+# Start everything:   docker compose up --build
+# Stop everything:    docker compose down
+#
+# API docs:   http://localhost:8000/docs
+# Dashboard:  http://localhost:8501
+
+services:
+  api:
+    build: .
+    image: clv-retention-engine
+    command: ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      # Scored uploads live here, so they survive `docker compose down`.
+      - clv_uploads:/app/data/processed/uploads
+    healthcheck:
+      # The slim image has no curl, so use Python. urlopen raises on any error status,
+      # which makes the check fail when the API is unhealthy.
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    image: clv-retention-engine
+    command: ["streamlit", "run", "src/app/streamlit_app.py",
+              "--server.port=8501", "--server.address=0.0.0.0",
+              "--server.headless=true", "--browser.gatherUsageStats=false"]
+    environment:
+      # Inside the Docker network the API is reachable by its service name, not localhost.
+      CLV_API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy   # wait until the API's models have loaded
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  clv_uploads:

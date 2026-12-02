@@ -1,0 +1,109 @@
+{
+  "trained_at": "2026-11-28T05:40:12.345047+00:00",
+  "final_cutoff": "2010-12-09",
+  "data_min": "2009-12-01 07:45:00",
+  "data_max": "2011-12-09 12:50:00",
+  "n_customers_trained_on": 4309,
+  "feature_cols": [
+    "frequency",
+    "monetary",
+    "avg_order_value",
+    "avg_qty_per_order",
+    "avg_distinct_products_per_order",
+    "recency_days",
+    "tenure_days",
+    "mean_gap_days",
+    "std_gap_days",
+    "gap_anomaly",
+    "rev_last_30d",
+    "rev_last_60d",
+    "rev_last_90d",
+    "rev_last_180d",
+    "is_single_purchase"
+  ],
+  "horizons": {
+    "clv_180": 180,
+    "clv_360": 360
+  },
+  "validated_params": {
+    "180": {
+      "classifier": {
+        "subsample": 0.7,
+        "reg_lambda": 1.0,
+        "reg_alpha": 1.0,
+        "n_estimators": 100,
+        "max_depth": 2,
+        "learning_rate": 0.05,
+        "colsample_bytree": 0.85
+      },
+      "regressor": {
+        "subsample": 0.7,
+        "reg_lambda": 1.0,
+        "reg_alpha": 1.0,
+        "n_estimators": 100,
+        "max_depth": 2,
+        "learning_rate": 0.05,
+        "colsample_bytree": 0.85
+      }
+    },
+    "360": {
+      "classifier": {
+        "subsample": 0.7,
+        "reg_lambda": 1.0,
+        "reg_alpha": 1.0,
+        "n_estimators": 100,
+        "max_depth": 2,
+        "learning_rate": 0.05,
+        "colsample_bytree": 0.85
+      },
+      "regressor": {
+        "subsample": 0.7,
+        "reg_lambda": 1.0,
+        "reg_alpha": 1.0,
+        "n_estimators": 100,
+        "max_depth": 2,
+        "learning_rate": 0.05,
+        "colsample_bytree": 0.85
+      }
+    }
+  },
+  "validation_metrics": [
+    {
+      "horizon": 180,
+      "model": "xgboost_two_stage",
+      "mae": 433.4124579541589,
+      "rmse": 1466.9860168467171,
+      "r2": 0.5187148765132022,
+      "normalized_gini": 0.8135496452501889,
+      "top20_capture": 0.7118018122914148
+    },
+    {
+      "horizon": 180,
+      "model": "naive_past_spend",
+      "mae": 605.386934735424,
+      "rmse": 2116.06988911646,
+      "r2": -0.001406726378027745,
+      "normalized_gini": 0.822511750976489,
+      "top20_capture": 0.7061683037932219
+    },
+    {
+      "horizon": 360,
+      "model": "xgboost_two_stage",
+      "mae": 906.84083319768,
+      "rmse": 4215.369120885242,
+      "r2": 0.4998326652795786,
+      "normalized_gini": 0.853281199053055,
+      "top20_capture": 0.7175021702667647
+    },
+    {
+      "horizon": 360,
+      "model": "naive_past_spend",
+      "mae": 1028.0596418681237,
+      "rmse": 3260.2504231703324,
+      "r2": 0.7008107222650893,
+      "normalized_gini": 0.8488100841150661,
+      "top20_capture": 0.6945507351737151
+    }
+  ],
+  "note": "xgboost_two_stage trained on 100% of customers as of final_cutoff, validated on a held-out 20% split beforehand (see notebook section 3)."
+}

@@ -1,0 +1,28 @@
+# Files Docker should NOT send to the image build.
+# Keeping these out makes builds much faster, because Docker otherwise uploads the
+# whole project folder (including the 90 MB dataset) before it starts.
+
+# Version control and local environments
+.git
+.gitignore
+.venv
+venv
+.vscode
+
+# Python clutter
+# `**/` is needed to match inside subfolders. A bare name only matches at the top level.
+**/__pycache__
+**/*.pyc
+.pytest_cache
+
+# Data and analysis work: the running app never reads these
+data
+notebooks
+docs
+tests
+**/*.ipynb
+**/*.csv
+**/*.parquet
+
+# The full development requirements. The image uses requirements-docker.txt instead.
+requirements.txt
