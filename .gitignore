@@ -8,3 +8,5 @@ data/*
 models/*.joblib
 !models/.gitkeep
 .DS_Store
+data/processed/uploads/
+frontend/node_modules/

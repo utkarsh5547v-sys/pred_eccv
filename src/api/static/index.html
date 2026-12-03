@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CLV Retention Engine - Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        tier: {
+                            platinum: '#818cf8',
+                            gold: '#f59e0b',
+                            silver: '#94a3b8',
+                            bronze: '#d97706'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .tier-badge-Platinum { background: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.4); }
+        .tier-badge-Gold { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+        .tier-badge-Silver { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4); }
+        .tier-badge-Bronze { background: rgba(217, 119, 6, 0.15); color: #f59e0b; border: 1px solid rgba(217, 119, 6, 0.4); }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="gem" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        CLV Retention Engine
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">v1.0</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Two-Stage XGBoost & Quantile Hurdle Forecasts</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <div id="statusBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span class="text-slate-300">Checking API...</span>
+                </div>
+                <a href="/docs" target="_blank" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center gap-1.5 border border-slate-700">
+                    <i data-lucide="code" class="w-3.5 h-3.5"></i>
+                    API Docs
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <!-- Upload & Run Section -->
+        <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+            <div class="absolute -right-16 -top-16 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i data-lucide="upload-cloud" class="w-5 h-5 text-indigo-400"></i>
+                        Score Transaction History
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1">Upload a customer transaction CSV to clean records, extract RFM features, and run 180d & 360d CLV models.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="loadSampleBtn" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-semibold text-slate-200 transition flex items-center gap-2 shadow-sm">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                        Use Demo Dataset (500 rows)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Drag & Drop Zone -->
+            <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-8 text-center cursor-pointer transition bg-slate-950/40 group">
+                <input type="file" id="fileInput" accept=".csv" class="hidden" />
+                <div class="flex flex-col items-center justify-center space-y-3">
+                    <div class="w-12 h-12 rounded-full bg-slate-800 group-hover:bg-indigo-600/20 group-hover:text-indigo-400 text-slate-400 flex items-center justify-center transition">
+                        <i data-lucide="file-up" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-slate-200">
+                            <span class="text-indigo-400 font-semibold underline decoration-indigo-400/30 underline-offset-2">Click to select CSV</span> or drag and drop here
+                        </p>
+                        <p class="text-xs text-slate-500 mt-1">Schema: Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, Country</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress & Feedback Box -->
+            <div id="uploadFeedback" class="hidden mt-4 p-4 rounded-xl text-sm border"></div>
+        </section>
+
+        <!-- Executive KPI Cards -->
+        <section id="kpiSection" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                    <span>Total Customers</span>
+                    <i data-lucide="users" class="w-4 h-4 text-slate-500"></i>
+                </div>
+                <div id="kpiCustomers" class="text-2xl font-bold text-white">-</div>
+                <div class="text-xs text-slate-500 mt-1">Active customer base</div>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                    <span>Portfolio 360d CLV</span>
+                    <i data-lucide="trending-up" class="w-4 h-4 text-indigo-400"></i>
+                </div>
+                <div id="kpiTotalCLV" class="text-2xl font-bold text-indigo-400">-</div>
+                <div class="text-xs text-slate-500 mt-1">Expected 1-year revenue</div>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                    <span>Avg Customer Value</span>
+                    <i data-lucide="dollar-sign" class="w-4 h-4 text-slate-500"></i>
+                </div>
+                <div id="kpiAvgCLV" class="text-2xl font-bold text-white">-</div>
+                <div class="text-xs text-slate-500 mt-1">Mean 360-day prediction</div>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                    <span>At-Risk High-Value</span>
+                    <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>
+                </div>
+                <div id="kpiAtRisk" class="text-2xl font-bold text-red-400">-</div>
+                <div class="text-xs text-slate-500 mt-1">Gold/Platinum gap anomaly</div>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                    <span>Scoring Cutoff</span>
+                    <i data-lucide="calendar" class="w-4 h-4 text-slate-500"></i>
+                </div>
+                <div id="kpiCutoff" class="text-lg font-bold text-slate-200">-</div>
+                <div id="kpiCleanRows" class="text-xs text-slate-500 mt-1">Clean transactions</div>
+            </div>
+        </section>
+
+        <!-- Charts Grid -->
+        <section id="chartsSection" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Tier Distribution Doughnut -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <h3 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                    <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-400"></i>
+                    Customer Value Tier Distribution
+                </h3>
+                <div class="h-64 flex items-center justify-center">
+                    <canvas id="tierChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Top Customers Bar Chart -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <h3 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-400"></i>
+                    Top Customers (360-Day Forecast & Quantile Bounds)
+                </h3>
+                <div class="h-64 flex items-center justify-center">
+                    <canvas id="topChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Scored Retention Table Section -->
+        <section id="tableSection" class="hidden bg-slate-900/60 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+            <div class="p-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i data-lucide="table" class="w-5 h-5 text-indigo-400"></i>
+                        Scored Customer Retention List
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-1">Detailed customer predictions, value tiers, and at-risk churn flags.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a id="downloadCsvBtn" href="#" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-lg shadow-indigo-600/20">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Download Full CSV
+                    </a>
+                </div>
+            </div>
+
+            <!-- Table Filters -->
+            <div class="p-4 bg-slate-900/40 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
+                        <input type="text" id="searchInput" placeholder="Search Customer ID..." class="pl-9 pr-4 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500 w-48 sm:w-64" />
+                    </div>
+                    <select id="tierFilter" class="bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-300 px-3 py-1.5 focus:outline-none focus:border-indigo-500">
+                        <option value="ALL">All Tiers</option>
+                        <option value="Platinum">Platinum</option>
+                        <option value="Gold">Gold</option>
+                        <option value="Silver">Silver</option>
+                        <option value="Bronze">Bronze</option>
+                    </select>
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer ml-2">
+                        <input type="checkbox" id="atRiskFilter" class="rounded bg-slate-950 border-slate-800 text-indigo-600 focus:ring-0">
+                        <span>At-Risk Only</span>
+                    </label>
+                </div>
+                <div id="tableCount" class="text-xs text-slate-500">Showing top results</div>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+                        <tr>
+                            <th class="py-3 px-4 font-semibold">Customer ID</th>
+                            <th class="py-3 px-4 font-semibold">Value Tier</th>
+                            <th class="py-3 px-4 font-semibold">360d Point Estimate</th>
+                            <th class="py-3 px-4 font-semibold">360d P10 (Floor)</th>
+                            <th class="py-3 px-4 font-semibold">360d P90 (Ceiling)</th>
+                            <th class="py-3 px-4 font-semibold">At-Risk Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-950 py-6 text-center text-xs text-slate-500">
+        <p>Predictive E-Commerce Customer Lifetime Value & Behavioral Retention Engine &bull; Project 130</p>
+    </footer>
+
+    <!-- App Logic -->
+    <script>
+        lucide.createIcons();
+
+        let currentJob = null;
+        let tierChartInstance = null;
+        let topChartInstance = null;
+        let fullCustomersList = [];
+
+        // Check Health on load
+        async function checkHealth() {
+            try {
+                const res = await fetch('/health');
+                const data = await res.json();
+                const badge = document.getElementById('statusBadge');
+                if (data.models_loaded) {
+                    badge.innerHTML = `
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span class="text-emerald-300 font-medium">Models Ready</span>
+                    `;
+                } else {
+                    badge.innerHTML = `
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span class="text-amber-300 font-medium">Degraded</span>
+                    `;
+                }
+            } catch (e) {
+                const badge = document.getElementById('statusBadge');
+                badge.innerHTML = `
+                    <span class="w-2 h-2 rounded-full bg-red-400"></span>
+                    <span class="text-red-300 font-medium">API Offline</span>
+                `;
+            }
+        }
+        checkHealth();
+
+        // Drag & Drop
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-indigo-500', 'bg-indigo-500/5');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+            if (e.dataTransfer.files.length) {
+                uploadCsv(e.dataTransfer.files[0]);
+            }
+        });
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length) {
+                uploadCsv(fileInput.files[0]);
+            }
+        });
+
+        // Demo Dataset Button
+        document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+            showFeedback('loading', 'Loading sample transactions from server...');
+            try {
+                const res = await fetch('/api/sample-csv');
+                if (!res.ok) throw new Error('Could not fetch sample CSV from server');
+                const blob = await res.blob();
+                const file = new File([blob], 'sample_transactions.csv', { type: 'text/csv' });
+                uploadCsv(file);
+            } catch (err) {
+                showFeedback('error', 'Error loading sample: ' + err.message);
+            }
+        });
+
+        // Upload and Score Handler
+        async function uploadCsv(file) {
+            showFeedback('loading', `Uploading & scoring ${file.name} (${(file.size / 1024).toFixed(1)} KB)...`);
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/jobs', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'Scoring failed');
+                }
+
+                const job = await res.json();
+                currentJob = job;
+
+                // Fetch full retention list CSV to populate table
+                const retRes = await fetch(job.retention_list_url);
+                const csvText = await retRes.text();
+                parseRetentionCsv(csvText);
+
+                renderJob(job);
+                showFeedback('success', `Scoring complete! Scored ${job.n_customers} customers successfully.`);
+            } catch (err) {
+                showFeedback('error', err.message);
+            }
+        }
+
+        function showFeedback(type, message) {
+            const el = document.getElementById('uploadFeedback');
+            el.classList.remove('hidden', 'bg-indigo-950/40', 'border-indigo-800', 'text-indigo-300', 'bg-red-950/40', 'border-red-800', 'text-red-300', 'bg-emerald-950/40', 'border-emerald-800', 'text-emerald-300');
+            
+            if (type === 'loading') {
+                el.classList.add('bg-indigo-950/40', 'border-indigo-800', 'text-indigo-300');
+                el.innerHTML = `<div class="flex items-center gap-2"><svg class="animate-spin h-4 w-4 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg> <span>${message}</span></div>`;
+            } else if (type === 'error') {
+                el.classList.add('bg-red-950/40', 'border-red-800', 'text-red-300');
+                el.innerHTML = `<div class="flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 text-red-400"></i> <span>${message}</span></div>`;
+                lucide.createIcons();
+            } else {
+                el.classList.add('bg-emerald-950/40', 'border-emerald-800', 'text-emerald-300');
+                el.innerHTML = `<div class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i> <span>${message}</span></div>`;
+                lucide.createIcons();
+            }
+        }
+
+        function parseRetentionCsv(text) {
+            const lines = text.trim().split('\n');
+            if (lines.length < 2) return;
+            const headers = lines[0].split(',').map(h => h.trim());
+            fullCustomersList = [];
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',');
+                if (cols.length >= headers.length) {
+                    const row = {};
+                    headers.forEach((h, idx) => {
+                        row[h] = cols[idx].trim();
+                    });
+                    fullCustomersList.push(row);
+                }
+            }
+        }
+
+        function renderJob(job) {
+            document.getElementById('kpiSection').classList.remove('hidden');
+            document.getElementById('chartsSection').classList.remove('hidden');
+            document.getElementById('tableSection').classList.remove('hidden');
+
+            document.getElementById('kpiCustomers').innerText = job.n_customers.toLocaleString();
+            document.getElementById('kpiTotalCLV').innerText = '$' + Math.round(job.total_predicted_clv_360).toLocaleString();
+            const avg = job.n_customers > 0 ? (job.total_predicted_clv_360 / job.n_customers) : 0;
+            document.getElementById('kpiAvgCLV').innerText = '$' + avg.toFixed(2);
+            document.getElementById('kpiAtRisk').innerText = job.at_risk_high_value_count.toLocaleString();
+            document.getElementById('kpiCutoff').innerText = job.scoring_cutoff;
+            document.getElementById('kpiCleanRows').innerText = `${job.n_transactions_cleaned.toLocaleString()} rows cleaned`;
+
+            document.getElementById('downloadCsvBtn').href = job.retention_list_url;
+
+            // Render Doughnut Chart
+            const tierCounts = job.tier_counts;
+            const tiers = ['Platinum', 'Gold', 'Silver', 'Bronze'];
+            const counts = tiers.map(t => tierCounts[t] || 0);
+
+            if (tierChartInstance) tierChartInstance.destroy();
+            const ctxTier = document.getElementById('tierChart').getContext('2d');
+            tierChartInstance = new Chart(ctxTier, {
+                type: 'doughnut',
+                data: {
+                    labels: tiers,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: ['#818cf8', '#f59e0b', '#94a3b8', '#d97706'],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { color: '#cbd5e1' } }
+                    }
+                }
+            });
+
+            // Render Top Customers Chart
+            if (topChartInstance) topChartInstance.destroy();
+            const ctxTop = document.getElementById('topChart').getContext('2d');
+            const topCusts = job.top_customers.slice(0, 8);
+            topChartInstance = new Chart(ctxTop, {
+                type: 'bar',
+                data: {
+                    labels: topCusts.map(c => `ID ${c.customer_id}`),
+                    datasets: [{
+                        label: 'Predicted 360d CLV ($)',
+                        data: topCusts.map(c => c.pred_clv_360),
+                        backgroundColor: '#6366f1',
+                        borderRadius: 6,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            filterAndRenderTable();
+        }
+
+        // Table Filtering & Rendering
+        const searchInput = document.getElementById('searchInput');
+        const tierFilter = document.getElementById('tierFilter');
+        const atRiskFilter = document.getElementById('atRiskFilter');
+
+        searchInput.addEventListener('input', filterAndRenderTable);
+        tierFilter.addEventListener('change', filterAndRenderTable);
+        atRiskFilter.addEventListener('change', filterAndRenderTable);
+
+        function filterAndRenderTable() {
+            const query = searchInput.value.trim().toLowerCase();
+            const selectedTier = tierFilter.value;
+            const atRiskOnly = atRiskFilter.checked;
+
+            const filtered = fullCustomersList.filter(c => {
+                if (query && !c.customer_id.toLowerCase().includes(query)) return false;
+                if (selectedTier !== 'ALL' && c.value_tier !== selectedTier) return false;
+                if (atRiskOnly && c.at_risk_high_value !== 'True') return false;
+                return true;
+            });
+
+            document.getElementById('tableCount').innerText = `Showing ${Math.min(filtered.length, 50)} of ${filtered.length} customers`;
+
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            filtered.slice(0, 50).forEach(c => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-800/40 transition';
+                const isRisk = c.at_risk_high_value === 'True';
+                const clv360 = parseFloat(c.pred_clv_360 || 0).toFixed(2);
+                const p10 = parseFloat(c.pred_clv_360_p10 || 0).toFixed(2);
+                const p90 = parseFloat(c.pred_clv_360_p90 || 0).toFixed(2);
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-mono font-medium text-slate-200">${c.customer_id}</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-semibold tier-badge-${c.value_tier}">${c.value_tier}</span></td>
+                    <td class="py-3 px-4 font-semibold text-white">$${Number(clv360).toLocaleString()}</td>
+                    <td class="py-3 px-4 text-slate-400">$${Number(p10).toLocaleString()}</td>
+                    <td class="py-3 px-4 text-slate-400">$${Number(p90).toLocaleString()}</td>
+                    <td class="py-3 px-4">
+                        ${isRisk 
+                            ? '<span class="inline-flex items-center gap-1 text-red-400 font-medium bg-red-500/10 px-2 py-0.5 rounded-full border border-red-500/20"><i data-lucide="alert-triangle" class="w-3 h-3"></i> At-Risk</span>'
+                            : '<span class="text-emerald-400">Normal</span>'
+                        }
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
