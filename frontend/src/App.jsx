@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Users,
   Sliders,
+  Calculator,
   Cpu,
   Gem,
   ExternalLink,
@@ -15,6 +16,7 @@ import UploadView from './components/UploadView';
 import RetentionView from './components/RetentionView';
 import ExplorerView from './components/ExplorerView';
 import SimulatorView from './components/SimulatorView';
+import BudgetView from './components/BudgetView';
 import ArchitectureView from './components/ArchitectureView';
 import CustomerModal from './components/CustomerModal';
 
@@ -24,6 +26,7 @@ const NAV_ITEMS = [
   { id: 'retention', label: 'At-Risk Hub', icon: AlertTriangle },
   { id: 'explorer', label: 'Explorer', icon: Users },
   { id: 'simulator', label: 'What-If Sim', icon: Sliders },
+  { id: 'budget', label: 'Budget ROI', icon: Calculator },
   { id: 'architecture', label: 'Benchmarks', icon: Cpu },
 ];
 
@@ -206,6 +209,7 @@ export default function App() {
           <ExplorerView portfolio={portfolio} onSelectCustomer={setSelectedCustomer} />
         )}
         {tab === 'simulator' && <SimulatorView />}
+        {tab === 'budget' && <BudgetView activeSource={activeSource} />}
         {tab === 'architecture' && (
           <ArchitectureView modelInfo={modelInfo} benchmarks={benchmarks} />
         )}
@@ -213,6 +217,7 @@ export default function App() {
 
       <CustomerModal
         customer={selectedCustomer}
+        activeSource={activeSource}
         onClose={() => setSelectedCustomer(null)}
       />
     </div>

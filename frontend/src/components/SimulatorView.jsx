@@ -3,6 +3,7 @@ import { Sliders, RotateCcw } from 'lucide-react';
 import { api } from '../api';
 import { formatCurrency } from '../utils';
 import { AtRiskBadge, TierBadge } from './Badges';
+import ShapDriversCard from './ShapDriversCard';
 
 const PRESETS = {
   vip: {
@@ -80,6 +81,7 @@ function SliderField({ label, value, min, max, step = 1, unit = '', onChange }) 
 export default function SimulatorView() {
   const [form, setForm] = useState(PRESETS.vip);
   const [prediction, setPrediction] = useState(null);
+  const [explanation, setExplanation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -91,7 +93,7 @@ export default function SimulatorView() {
       setLoading(true);
       setError(null);
       try {
-        const res = await api.simulate({
+        const payload = {
           frequency: form.frequency,
           monetary,
           avg_order_value: form.avg_order_value,
@@ -107,8 +109,13 @@ export default function SimulatorView() {
           rev_last_90d: Math.max(form.rev_last_60d, form.rev_last_90d),
           rev_last_180d: Math.max(form.rev_last_90d, form.rev_last_180d),
           is_single_purchase: isSingle,
-        });
+        };
+        const [res, exp] = await Promise.all([
+          api.simulate(payload),
+          api.explainSimulate(payload, 360),
+        ]);
         setPrediction(res);
+        setExplanation(exp);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -339,6 +346,8 @@ export default function SimulatorView() {
           />
         </div>
       </div>
+
+      {explanation && <ShapDriversCard explanation={explanation} />}
     </div>
   );
 }

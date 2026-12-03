@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -88,3 +88,64 @@ class BenchmarksResponse(BaseModel):
     validation_metrics: List[Dict[str, Any]]
     backtest_ml: List[Dict[str, Any]]
     backtest_baselines: List[Dict[str, Any]]
+
+
+class ShapDriver(BaseModel):
+    feature: str
+    label: str
+    value: float
+    shap_value: float
+    direction: Literal["positive", "negative", "neutral"]
+
+
+class CustomerExplanationResponse(BaseModel):
+    customer_id: int
+    horizon: int
+    purchase_probability: float
+    expected_conditional_spend: float
+    pred_clv: float
+    propensity_base_value: float
+    spend_base_value: float
+    propensity_drivers: List[ShapDriver]
+    spend_drivers: List[ShapDriver]
+
+
+class BudgetWhatIfRequest(BaseModel):
+    source: str = "baseline"
+    budget: float = Field(gt=0.0)
+    cost_per_customer: float = Field(gt=0.0)
+    uplift_rate: float = Field(gt=0.0, le=1.0)
+    horizon: Literal[180, 360] = 360
+
+
+class StrategyOutcome(BaseModel):
+    strategy: str
+    label: str
+    description: str
+    customers_targeted: int
+    total_spend: float
+    targeted_baseline_clv: float
+    expected_incremental_revenue: float
+    net_profit: float
+    roi_pct: float
+    portfolio_capture_pct: float
+    incremental_lift_vs_uniform: float
+
+
+class BudgetWhatIfResponse(BaseModel):
+    source: str
+    horizon: int
+    total_customers: int
+    total_portfolio_clv: float
+    at_risk_customers: int
+    max_customers_affordable: int
+    budget: float
+    cost_per_customer: float
+    uplift_rate: float
+    strategies: List[StrategyOutcome]
+
+
+class BatchPredictResponse(BaseModel):
+    summary: JobSummary
+    horizon: int
+    customers: List[CustomerPrediction]

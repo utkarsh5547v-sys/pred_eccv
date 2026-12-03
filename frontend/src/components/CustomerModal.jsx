@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { api } from '../api';
 import { formatCurrency } from '../utils';
 import { AtRiskBadge, TierBadge } from './Badges';
+import ShapDriversCard from './ShapDriversCard';
 
 function QuantileBand({ label, point, p10, p50, p90, maxScale }) {
   const safeP10 = Math.max(0, p10);
@@ -58,7 +60,39 @@ function QuantileBand({ label, point, p10, p50, p90, maxScale }) {
   );
 }
 
-export default function CustomerModal({ customer, onClose }) {
+export default function CustomerModal({ customer, activeSource, onClose }) {
+  const [horizon, setHorizon] = useState(360);
+  const [explanation, setExplanation] = useState(null);
+  const [shapLoading, setShapLoading] = useState(false);
+  const [shapError, setShapError] = useState(null);
+
+  const jobId = activeSource?.startsWith('job:') ? activeSource.replace(/^job:/, '') : null;
+
+  useEffect(() => {
+    if (!customer || !jobId) {
+      setExplanation(null);
+      setShapError(null);
+      return;
+    }
+    let cancelled = false;
+    setShapLoading(true);
+    setShapError(null);
+    api
+      .explainJobCustomer(jobId, customer.customer_id, horizon)
+      .then((res) => {
+        if (!cancelled) setExplanation(res);
+      })
+      .catch((err) => {
+        if (!cancelled) setShapError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setShapLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customer, jobId, horizon]);
+
   if (!customer) return null;
 
   const maxScale = Math.max(
@@ -70,11 +104,11 @@ export default function CustomerModal({ customer, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="bg-[#111827] border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5"
+        className="bg-[#111827] border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-8 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
@@ -94,7 +128,7 @@ export default function CustomerModal({ customer, onClose }) {
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <QuantileBand
             label="180-Day CLV Horizon"
             point={customer.pred_clv_180}
@@ -112,6 +146,37 @@ export default function CustomerModal({ customer, onClose }) {
             maxScale={maxScale}
           />
         </div>
+
+        {jobId ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-end gap-1 text-[11px]">
+              <span className="text-slate-400 mr-1">Explain Horizon:</span>
+              {[180, 360].map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => setHorizon(h)}
+                  className={`px-2.5 py-1 rounded-lg border font-medium transition ${
+                    horizon === h
+                      ? 'bg-indigo-600 border-indigo-500 text-white'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {h}d
+                </button>
+              ))}
+            </div>
+            <ShapDriversCard
+              explanation={explanation}
+              loading={shapLoading}
+              error={shapError}
+            />
+          </div>
+        ) : (
+          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
+            Per-customer SHAP drivers are available for any uploaded CSV (including the 1-click 500-row demo in <span className="text-slate-200 font-medium">Score CSV</span>) and in the <span className="text-slate-200 font-medium">What-If Sim</span>. The pre-computed baseline retention list stores predictions only.
+          </div>
+        )}
 
         <p className="text-xs text-slate-400 leading-relaxed">
           The point estimate combines the XGBoost purchase propensity classifier with the conditional

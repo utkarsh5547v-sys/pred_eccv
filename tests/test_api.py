@@ -187,3 +187,105 @@ def test_portfolio_endpoint_returns_baseline_when_present(client):
     body = r.json()
     assert body["n_customers"] == 4309
     assert len(body["customers"]) == 4309
+
+
+def test_job_customer_explain_returns_shap_drivers(client):
+    summary = _upload(client, SAMPLE_CSV).json()
+    job_id = summary["job_id"]
+    cust_id = summary["top_customers"][0]["customer_id"]
+
+    r = client.get(f"/api/jobs/{job_id}/customers/{cust_id}/explain?horizon=360")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["customer_id"] == cust_id
+    assert body["horizon"] == 360
+    assert 0.0 <= body["purchase_probability"] <= 1.0
+    assert len(body["propensity_drivers"]) == 15
+    assert len(body["spend_drivers"]) == 15
+
+    missing = client.get(f"/api/jobs/{job_id}/customers/99999999/explain")
+    assert missing.status_code == 404
+
+
+def test_simulate_explain_returns_shap_drivers(client):
+    payload = {
+        "frequency": 10,
+        "monetary": 3000.0,
+        "avg_order_value": 300.0,
+        "avg_qty_per_order": 30.0,
+        "avg_distinct_products_per_order": 12.0,
+        "recency_days": 15.0,
+        "tenure_days": 300.0,
+        "mean_gap_days": 30.0,
+        "std_gap_days": 10.0,
+        "gap_anomaly": 0,
+        "rev_last_30d": 600.0,
+        "rev_last_60d": 900.0,
+        "rev_last_90d": 1200.0,
+        "rev_last_180d": 1800.0,
+        "is_single_purchase": 0,
+    }
+    r = client.post("/api/simulate/explain?horizon=360", json=payload)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["horizon"] == 360
+    assert len(body["spend_drivers"]) == 15
+    assert len(body["propensity_drivers"]) == 15
+
+
+def test_budget_whatif_compares_targeting_strategies(client):
+    r = client.post(
+        "/api/budget-whatif",
+        json={
+            "source": "baseline",
+            "budget": 10000.0,
+            "cost_per_customer": 25.0,
+            "uplift_rate": 0.15,
+            "horizon": 360,
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["max_customers_affordable"] == 400
+    by_name = {s["strategy"]: s for s in body["strategies"]}
+    assert set(by_name) == {"top_n_clv", "at_risk_priority", "uniform"}
+    assert by_name["top_n_clv"]["expected_incremental_revenue"] >= by_name["uniform"]["expected_incremental_revenue"]
+
+
+def test_synopsis_predict_and_batch_aliases(client):
+    payload = {
+        "frequency": 5,
+        "monetary": 1000.0,
+        "avg_order_value": 200.0,
+        "avg_qty_per_order": 15.0,
+        "avg_distinct_products_per_order": 8.0,
+        "recency_days": 20.0,
+        "tenure_days": 180.0,
+        "mean_gap_days": 30.0,
+        "std_gap_days": 5.0,
+        "gap_anomaly": 0,
+        "rev_last_30d": 200.0,
+        "rev_last_60d": 400.0,
+        "rev_last_90d": 600.0,
+        "rev_last_180d": 1000.0,
+        "is_single_purchase": 0,
+    }
+    single = client.post("/predict", json=payload)
+    assert single.status_code == 200
+    assert single.json()["value_tier"] in {"Bronze", "Silver", "Gold", "Platinum"}
+
+    batch = client.post(
+        "/predict/batch?horizon=180",
+        files={"file": ("transactions.csv", SAMPLE_CSV.encode("utf-8"), "text/csv")},
+    )
+    assert batch.status_code == 201
+    b_body = batch.json()
+    assert b_body["horizon"] == 180
+    assert b_body["summary"]["n_customers"] == SAMPLE_CUSTOMERS
+    assert len(b_body["customers"]) == SAMPLE_CUSTOMERS
+
+
+def test_oversized_upload_returns_413(client, monkeypatch):
+    monkeypatch.setattr(api_main, "MAX_UPLOAD_BYTES", 100)
+    r = _upload(client, SAMPLE_CSV)
+    assert r.status_code == 413

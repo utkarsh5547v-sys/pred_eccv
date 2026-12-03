@@ -19,9 +19,23 @@ export const api = {
   getPortfolio: () => requestJson('/api/portfolio'),
   listJobs: () => requestJson('/api/jobs'),
   getJobCustomers: (jobId) => requestJson(`/api/jobs/${jobId}/customers`),
+  explainJobCustomer: (jobId, customerId, horizon = 360) =>
+    requestJson(`/api/jobs/${jobId}/customers/${customerId}/explain?horizon=${horizon}`),
   getBenchmarks: () => requestJson('/api/benchmarks'),
   simulate: (payload) =>
     requestJson('/api/simulate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  explainSimulate: (payload, horizon = 360) =>
+    requestJson(`/api/simulate/explain?horizon=${horizon}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  runBudgetWhatIf: (payload) =>
+    requestJson('/api/budget-whatif', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
